@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đăng ký VIP ROOM</title>
+<meta property="og:title" content="Đăng ký VIP ROOM">
+<meta property="og:description" content="Đăng ký / gia hạn VIP ROOM – Sub chơi thôi">
+<style>
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#fff0f3;color:#3a2a2e;
+       display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+  .card{background:#fff;border-radius:18px;padding:26px 22px;max-width:380px;width:100%;
+        box-shadow:0 6px 24px rgba(230,80,110,.15);text-align:center}
+  h1{font-size:20px;margin:0 0 8px;color:#e0476b}
+  p{font-size:15px;line-height:1.5;margin:8px 0}
+  .btn{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:13px;border:0;border-radius:12px;
+       font-size:16px;font-weight:600;text-decoration:none;cursor:pointer}
+  .pri{background:#e0476b;color:#fff}
+  .sec{background:#ffe1e8;color:#c8325a}
+  .steps{text-align:left;background:#fff7f9;border-radius:12px;padding:12px 14px;font-size:15px;margin-top:14px}
+  .steps b{color:#e0476b}
+  #msg{font-size:13px;color:#2e8b57;min-height:18px;margin-top:6px}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="loading">
+    <h1>Đang mở trang đăng ký…</h1>
+    <p>Nếu không tự chuyển, <a id="direct" href="#">bấm vào đây</a>.</p>
+  </div>
+
+  <div id="fb" class="hide">
+    <h1>Mở bằng trình duyệt nhé 💗</h1>
+    <p>Trang đăng ký không chạy trong app Facebook. Bạn mở bằng Safari / Chrome để đăng ký nha.</p>
+    <a id="openBrowser" class="btn pri" href="#">Mở bằng trình duyệt</a>
+    <div class="steps" id="iosSteps">
+      Nếu nút trên không chạy:<br>
+      1. Bấm <b>⋯</b> (hoặc biểu tượng <b>la bàn / mũi tên</b>) ở góc màn hình<br>
+      2. Chọn <b>Mở bằng trình duyệt</b> / <b>Mở trong Safari</b>
+    </div>
+    <button class="btn sec" id="copy">Hoặc copy link rồi dán vào Safari/Chrome</button>
+    <div id="msg"></div>
+  </div>
+</div>
+
+<script>
+  // ⬇️ Link form (Apps Script). Đổi ở đây nếu link deploy thay đổi.
+  var FORM = 'https://script.google.com/macros/s/AKfycbxCYpS1Zxg6E1QWBmpG5I0lIql5VA0n2twLdGaTDYH1bEzwATmPhcjl0_2Ogt_PrK2K/exec';
+
+  var ua = navigator.userAgent || '';
+  var isMessenger = /Messenger|FB_IAB\/MESSENGER|FBAN\/Orca/i.test(ua);
+  var isFbApp = /FBAN|FBAV|FB_IAB|FBIOS|Instagram/i.test(ua) && !isMessenger;
+  var isAndroid = /Android/i.test(ua);
+  var isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+  document.getElementById('direct').href = FORM;
+
+  if (!isFbApp) {
+    location.replace(FORM);
+  } else {
+    document.getElementById('loading').className = 'hide';
+    document.getElementById('fb').className = '';
+    var btn = document.getElementById('openBrowser');
+
+    if (isAndroid) {
+      // Mở thẳng Chrome; nếu máy không có Chrome thì Android tự chọn trình duyệt khác
+      btn.href = 'intent://' + FORM.replace(/^https?:\/\//, '') +
+                 '#Intent;scheme=https;S.browser_fallback_url=' + encodeURIComponent(FORM) + ';end';
+      document.getElementById('iosSteps').className = 'hide';
+      setTimeout(function(){ location.href = btn.href; }, 300);
+    } else if (isIOS) {
+      // iOS 17+: x-safari-https mở Safari (Facebook có thể chặn → còn hướng dẫn bên dưới)
+      btn.href = 'x-safari-' + FORM;
+    } else {
+      btn.href = FORM;
+    }
+
+    document.getElementById('copy').onclick = function () {
+      var done = function(){ document.getElementById('msg').textContent = 'Đã copy link ✔ Mở Safari/Chrome và dán vào nhé'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(FORM).then(done, fallback);
+      } else { fallback(); }
+      function fallback(){
+        var t = document.createElement('textarea'); t.value = FORM; document.body.appendChild(t);
+        t.select(); try { document.execCommand('copy'); done(); } catch(e) { prompt('Copy link này:', FORM); }
+        document.body.removeChild(t);
+      }
+    };
+  }
+</script>
+</body>
+</html>
