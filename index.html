@@ -54,6 +54,12 @@
   .mode { border: 2px solid var(--line); border-radius: 18px; padding: 12px 8px; text-align: center; cursor: pointer; font-weight: 700; font-size: 17px; background: #fff; }
   .mode small { font-weight: 500; color: var(--muted); }
   .mode.on { border-color: var(--red); background: var(--pink-soft); color: var(--red-dark); }
+  .mode.tg { grid-column: 1 / -1; }
+  .tg-box { margin: 18px auto 6px; max-width: 460px; background: #eef7fd; border: 2px solid #8cc8ec; border-radius: 18px; padding: 16px; text-align: left; }
+  .tg-box h4 { margin: 0 0 8px; color: #1c6fa3; font-size: 18px; text-align: center; }
+  .tg-box ol { margin: 6px 0 12px; padding-left: 20px; line-height: 1.6; }
+  .tg-btn { display: block; text-align: center; background: #229ED9; color: #fff !important; font-weight: 700; font-size: 18px;
+            padding: 14px; border-radius: 14px; text-decoration: none; }
   /* Danh sách thành viên */
   .panel h3 { margin: 0 0 2px; color: var(--red); font-size: 20px; font-weight: 800; }
   .panel .hint { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
@@ -157,6 +163,7 @@
     <div class="modes">
       <div class="mode" id="modeOld" onclick="setMode('old')">🔁 Gia hạn<br><small>đã là thành viên</small></div>
       <div class="mode" id="modeNew" onclick="setMode('new')">✨ Đăng ký mới<br><small>lần đầu tham gia</small></div>
+      <div class="mode tg" id="modeTg" onclick="setMode('tg')">📲 Chuyển sang Telegram<br><small>đang còn hạn, chỉ cần lấy link vào group Telegram</small></div>
     </div>
 
     <div id="boxOld" style="display:none">
@@ -173,7 +180,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="pkgCard">
     <div class="step"><span class="no">2.</span>Chọn gói<span class="req">*</span></div>
     <div class="pkgs" id="pkgs"></div>
   </div>
@@ -185,7 +192,7 @@
     <div class="hint">Mở app ngân hàng → <b>Quét mã QR</b> → số tiền đã điền sẵn.<br>Chuyển xong thì <b>chụp màn hình</b> lại nhé.</div>
   </div>
 
-  <div class="card">
+  <div class="card" id="fileCard">
     <div class="step"><span class="no">4.</span>Gửi ảnh chuyển khoản<span class="req">*</span></div>
     <label class="upload">
       📷 Bấm vào đây để chọn ảnh
@@ -236,7 +243,8 @@
         getInit: function () { call('getInit', [], ok, fail); },
         searchMembers: function (q) { call('searchMembers', [q], ok, fail); },
         getAllMembers: function () { call('getAllMembers', [], ok, fail); },
-        submitForm: function (d) { call('submitForm', [d], ok, fail); }
+        submitForm: function (d) { call('submitForm', [d], ok, fail); },
+        linkTelegram: function (id) { call('linkTelegram', [id], ok, fail); }
       };
     }
     var qs = {};
@@ -328,10 +336,18 @@
     MODE = m;
     $('modeOld').className = 'mode' + (m === 'old' ? ' on' : '');
     $('modeNew').className = 'mode' + (m === 'new' ? ' on' : '');
-    $('boxOld').style.display = m === 'old' ? 'block' : 'none';
+    $('modeTg').className = 'mode tg' + (m === 'tg' ? ' on' : '');
+    $('boxOld').style.display = m === 'old' || m === 'tg' ? 'block' : 'none';
     $('boxNew').style.display = m === 'new' ? 'block' : 'none';
+    var tg = m === 'tg';
+    $('pkgCard').style.display = tg ? 'none' : '';
+    $('fileCard').style.display = tg ? 'none' : '';
+    if (tg) $('qrCard').style.display = 'none';
+    $('btn').textContent = tg ? 'LẤY LINK TELEGRAM' : 'GỬI ĐĂNG KÝ';
+    $('readyHint').innerHTML = tg ? '👇 Bấm <b>LẤY LINK TELEGRAM</b> để nhận link vào group nhé!'
+      : '👇 Còn 1 bước cuối: bấm <b>GỬI ĐĂNG KÝ</b> thì An mới nhận được đơn nhé!';
     renderPicked();
-    if (pkg) showQR();
+    if (pkg && !tg) showQR();
   }
 
   // ===== Danh sách + tìm kiếm =====
@@ -421,12 +437,12 @@
     if (CONFIRM_DUP) { CONFIRM_DUP = false; resetBtn(); }
     mark('q', false);
     IS_RENEW = true;
-    setMode('old');
+    setMode(MODE === 'tg' ? 'tg' : 'old');
     renderPicked();
     placePanel();
     var all = document.querySelectorAll('.res');
     for (var i = 0; i < all.length; i++) all[i].classList.remove('on');
-    if (pkg) showQR();
+    if (pkg && MODE !== 'tg') showQR();
     if (!isWide() && $('boxOld').scrollIntoView) $('boxOld').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -440,6 +456,12 @@
 
   function renderPicked() {
     var w = $('pickedWrap');
+    if (MODE === 'tg') {
+      w.innerHTML = MEMBER ? '<div class="picked">✅ <b>' + esc(MEMBER.baseName || MEMBER.name) + '</b> ' + badge(MEMBER.days)
+        + '<br><span class="link" onclick="unpick()">Không phải mình? Chọn lại</span></div>'
+        : (isWide() ? '<div class="muted">👉 Chọn tên Facebook của bạn ở danh sách bên phải.</div>' : '');
+      return;
+    }
     if (!MEMBER) { w.innerHTML = MODE === 'old' && isWide()
       ? '<div class="muted">👉 Chọn tên của bạn ở danh sách bên phải.</div>' : ''; return; }
     var keep = $('addLink') ? $('addLink').value : '';
@@ -581,6 +603,7 @@
   // ===== Nhắc bấm Gửi khi đã điền đủ =====
   var wasReady = false;
   function isReady() {
+    if (MODE === 'tg') return !!MEMBER;
     if (!MODE || !pkg || !imageB64 || !$('agree') || !$('agree').checked) return false;
     return MODE === 'old' ? !!MEMBER && !(RENAMED && !($('newName') && $('newName').value.trim())) : !!$('fbName').value.trim();
   }
@@ -590,7 +613,7 @@
     $('btn').classList.toggle('ready', r);
     $('readyHint').classList.toggle('on', r);
     // Có ảnh rồi mà chưa tick đồng ý → nhắc tại ô đồng ý
-    var needAgree = !!imageB64 && !$('agree').checked && !sending;
+    var needAgree = MODE !== 'tg' && !!imageB64 && !$('agree').checked && !sending;
     $('agreeHint').classList.toggle('on', needAgree);
     $('agreeRow').classList.toggle('nudge', needAgree);
     // Vừa đủ thông tin lần đầu → cuộn tới nút Gửi để chắc chắn người dùng nhìn thấy
@@ -605,13 +628,30 @@
   function resetBtn() {
     if (sending) return;
     $('btn').disabled = false;
-    $('btn').textContent = 'GỬI ĐĂNG KÝ';
+    $('btn').textContent = MODE === 'tg' ? 'LẤY LINK TELEGRAM' : 'GỬI ĐĂNG KÝ';
   }
   function send() {
     if (sending) return;
     $('err').textContent = '';
     var fbName = currentName();
     if (!MODE) return fail('Bạn chọn "Gia hạn" hoặc "Đăng ký mới" ở bước 1 nhé.', 'modeOld');
+    if (MODE === 'tg') {
+      if (!MEMBER) return fail('Bạn bấm chọn tên Facebook của mình trong danh sách nhé (bắt buộc).', 'q');
+      if (!IS_LIVE) return fail('Đây là bản xem thử — mở link thật để lấy link Telegram nhé.');
+      sending = true; checkReady();
+      $('btn').disabled = true; $('btn').textContent = 'Đang tạo link...';
+      google.script.run
+        .withSuccessHandler(function (r) {
+          showDone('<h1>Gần xong rồi!</h1><p>Gói của <b>' + esc(r.name) + '</b> sẽ được nối với Telegram của bạn.</p>' + tgHtml(r.url));
+        })
+        .withFailureHandler(function (e) {
+          sending = false; resetBtn();
+          var msg = (e && e.message) || '';
+          $('err').textContent = /^Bạn /.test(msg) ? msg : 'Chưa tạo được link, bạn bấm lại sau vài giây nhé.';
+        })
+        .linkTelegram(MEMBER.id);
+      return;
+    }
     if (MODE === 'old' && !MEMBER) return fail('Bạn bấm chọn tên Facebook của mình trong danh sách nhé (bắt buộc).', 'q');
     if (MODE === 'old' && RENAMED && !($('newName') && $('newName').value.trim())) return fail('Bạn nhập tên Facebook mới nhé (hoặc bỏ tick "đã đổi tên").', 'newName');
     if (MODE === 'new' && !fbName) return fail('Bạn nhập Tên Facebook ở bước 1 nhé (bắt buộc).', 'fbName');
@@ -700,6 +740,24 @@
     } else manual();
   }
 
+  // Khối hướng dẫn vào Telegram (link bot riêng của từng người, dùng 1 lần)
+  function tgHtml(url) {
+    return '<div class="tg-box"><h4>📲 Vào group VIP ROOM trên Telegram</h4>'
+      + '<ol><li>Bấm nút xanh bên dưới → Telegram mở bot <b>VIP ROOM</b> → bấm <b>Start / Bắt đầu</b></li>'
+      + '<li>Bot gửi nút vào group → bấm từng nút → <b>Request to Join</b></li>'
+      + '<li>Bot tự duyệt cho bạn trong khoảng 1 phút ✨</li></ol>'
+      + '<a class="tg-btn" href="' + esc(url) + '" target="_blank" rel="noopener">📲 MỞ TELEGRAM</a>'
+      + '<p class="note" style="margin-top:10px">Chưa có Telegram? Cài app Telegram trước rồi quay lại bấm nút này nhé. '
+      + 'Link này là của riêng bạn, đừng gửi cho người khác.</p></div>';
+  }
+  function showDone(body) {
+    $('app').innerHTML = '<div class="card done"><div class="big">🎉</div>' + body + '</div>';
+    DONE = true;
+    document.querySelector('.layout').classList.add('finished');
+    if ($('panel')) $('panel').style.display = 'none';
+    window.scrollTo(0, 0);
+  }
+
   // Gửi; lỗi hệ thống (không phải lỗi nhập liệu) thì tự gửi lại tối đa 3 lần
   function submit(payload, triesLeft) {
     google.script.run
@@ -709,9 +767,11 @@
         var body;
         if (oldMode) {
           body = '<h1>Gia hạn thành công!</h1>' + info
+            + (r.tgLink ? tgHtml(r.tgLink) : '')
             + '<p class="sub">Chúc bạn xem phim vui vẻ 🍉</p>';
         } else {
-          var link = CFG.groupLink ? groupLinkHtml(CFG.groupLink) : '<b>(link nhóm sẽ được cập nhật)</b>';
+          var link = r.tgLink ? tgHtml(r.tgLink)
+            : (CFG.groupLink ? groupLinkHtml(CFG.groupLink) : '<b>(link nhóm sẽ được cập nhật)</b>');
           body = '<h1>Đăng ký thành công!</h1>' + info
             + '<p>Cảm ơn bạn đã đăng ký 💖</p>'
             + link
@@ -720,7 +780,7 @@
         $('app').innerHTML = '<div class="card done"><div class="big">🎉</div>' + body + '</div>';
         DONE = true;
         document.querySelector('.layout').classList.add('finished');
-        if (!oldMode) document.querySelector('.layout').classList.add('wide');
+        if (!oldMode && !r.tgLink) document.querySelector('.layout').classList.add('wide');
         if ($('panel')) $('panel').style.display = 'none';
         window.scrollTo(0, 0);
       })
