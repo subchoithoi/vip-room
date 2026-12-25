@@ -56,11 +56,14 @@
   .mode.on { border-color: var(--red); background: var(--pink-soft); color: var(--red-dark); }
   .mode.tg { grid-column: 1 / -1; }
   .tg-box { margin: 14px auto 6px; padding-top: 40px; text-align: center; }
-  .tg-btn { display: inline-block; padding: 18px 34px; border-radius: 99px; background: var(--red); color: #fff !important;
-            font-weight: 800; font-size: 22px; text-decoration: none; box-shadow: 0 5px 0 var(--red-dark);
+  .tg-btn { display: inline-block; padding: 16px 26px; border-radius: 99px; background: var(--red); color: #fff !important;
+            white-space: nowrap; font-weight: 800; font-size: clamp(17px, 5vw, 22px); text-decoration: none; box-shadow: 0 5px 0 var(--red-dark);
             animation: tgJiggle 1.6s ease-in-out infinite; }
   .tg-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--red-dark); animation: none; }
   .tg-hint { margin-top: 14px; color: var(--muted); font-size: 14px; }
+  .tg-note { margin: 14px 0 4px; background: var(--pink-soft); border: 2px dashed var(--red); border-radius: 14px;
+             padding: 10px 12px; font-size: 15px; line-height: 1.5; text-align: left; }
+  .tg-note b { color: var(--red-dark); }
   .tg-confetti { position: relative; height: 0; }
   .tg-confetti span { position: absolute; top: -36px; font-size: 22px; animation: tgFloat 2.4s ease-in-out infinite; }
   @keyframes tgJiggle {
@@ -184,6 +187,7 @@
       <div class="mode" id="modeNew" onclick="setMode('new')">✨ Đăng ký mới<br><small>lần đầu tham gia</small></div>
       <div class="mode tg" id="modeTg" onclick="setMode('tg')">📲 Chuyển sang Telegram<br><small>đang còn hạn, chỉ cần lấy link vào group Telegram</small></div>
     </div>
+    <div class="tg-note" id="tgNote" style="display:none">📌 Group Telegram là nơi An đăng <b>phúc lợi độc quyền cho thành viên</b>, không phải nơi xem cả phim — phim vẫn xem ở group Facebook như cũ nha 💖</div>
 
     <div id="boxOld" style="display:none">
       <div id="panelSlotMobile"></div>
@@ -356,6 +360,7 @@
     $('modeOld').className = 'mode' + (m === 'old' ? ' on' : '');
     $('modeNew').className = 'mode' + (m === 'new' ? ' on' : '');
     $('modeTg').className = 'mode tg' + (m === 'tg' ? ' on' : '');
+    $('tgNote').style.display = m === 'tg' ? 'block' : 'none';
     $('boxOld').style.display = m === 'old' || m === 'tg' ? 'block' : 'none';
     $('boxNew').style.display = m === 'new' ? 'block' : 'none';
     var tg = m === 'tg';
@@ -414,6 +419,10 @@
           if (!list || !list.length) return;
           ALL = list;
           if (!$('q').value.trim()) showExpiring(); else doSearch();
+          if (AUTO_TEN && !MEMBER) {   // đúng 1 người trùng tên → chọn sẵn
+            var exact = ALL.filter(function (m) { return norm(m.name) === norm(AUTO_TEN); });
+            if (exact.length === 1) pickMember(exact[0]);
+          }
         })
         .withFailureHandler(function () {})
         .getAllMembers();
@@ -518,8 +527,18 @@
   }
 
   // ===== Link gia hạn cá nhân: ...exec?name=...&link=... =====
+  var AUTO_TEN = '';
   function applyParams(p) {
     p = p || {};
+    if (p.ten) {   // link gia hạn từ Telegram: ?ten=<Tên Facebook> → mở sẵn Gia hạn + tìm tên
+      AUTO_TEN = p.ten;
+      setMode('old');
+      $('q').value = p.ten;
+      doSearch();
+      $('greeting').innerHTML = 'Chào <b>' + esc(p.ten) + '</b> 👋<br>Bấm vào tên của bạn, chọn gói rồi gửi ảnh chuyển khoản là xong nhé!';
+      $('greeting').style.display = 'block';
+      return;
+    }
     if (!p.name) return;
     IS_RENEW = true;
     setMode('new');
@@ -767,7 +786,8 @@
     });
     return '<div class="tg-box"><div class="tg-confetti">' + c + '</div>'
       + '<a class="tg-btn" href="' + esc(url) + '" target="_blank" rel="noopener">💖 VÀO GROUP VIP ROOM</a>'
-      + '<div class="tg-hint">Mở bằng Telegram → bấm <b>Start</b>, An gửi link vào group cho bạn liền ✨</div></div>';
+      + '<div class="tg-hint">Mở bằng Telegram → bấm <b>Start</b>, An gửi link vào group cho bạn liền ✨</div>'
+      + '<div class="tg-note">📌 Group Telegram là nơi An đăng <b>phúc lợi độc quyền cho thành viên</b>, không phải nơi xem cả phim — phim vẫn xem ở group Facebook như cũ nha 💖</div></div>';
   }
   function showDone(body) {
     $('app').innerHTML = '<div class="card done"><div class="big">🎉</div>' + body + '</div>';
